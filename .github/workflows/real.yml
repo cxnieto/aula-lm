@@ -1,0 +1,57 @@
+name: real weights
+
+# Checks with the real model what the unit tests cannot: downloads, conversion, Ollama and bare-llm.
+# It takes 4 training steps on a CPU, so it says nothing about how good the tuned model is.
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      PYTHONUTF8: "1"
+      MLFLOW_DISABLE_TELEMETRY: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements.txt
+      - name: Data from the real sources, without the synthetic part
+        run: |
+          python -m aula.wiki
+          python -m aula.evalset
+          python -m aula.dataset
+      - name: Four training steps
+        run: python -m aula.train --name check --steps 4
+      - name: Tools
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          tag=$(sed -n "s/^\$llama = '\(.*\)'/\1/p" setup.ps1)
+          git clone -q --depth 1 --branch "$tag" https://github.com/ggml-org/llama.cpp tools/llama.cpp
+          cmake -S tools/llama.cpp -B tools/build -DBUILD_SHARED_LIBS=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF
+          cmake --build tools/build --target llama-quantize --parallel
+          mkdir tools/bin && cp tools/build/bin/llama-quantize tools/bin/
+          git clone -q --branch qwen2 https://github.com/cxnieto/bare-llm tools/bare-llm
+          cmake -S tools/bare-llm -B tools/bare-llm/build
+          cmake --build tools/bare-llm/build --parallel
+      - name: GGUF and Ollama
+        run: |
+          python -m aula.export --run check
+          ollama run aula-check:aula-check-q8_0 "¿Qué es la ósmosis? Responde en dos frases." | tee artifacts/ollama.txt
+      - name: bare-llm against transformers
+        run: python -m aula.bare --run check --binary tools/bare-llm/build/bare-llm
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check
+          path: |
+            artifacts/*.json
+            artifacts/*.jsonl
+            artifacts/ollama.txt
+            artifacts/eval/*.json
+            runs/check/summary.json

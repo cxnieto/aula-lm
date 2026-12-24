@@ -104,12 +104,14 @@ def train(name: str, model: str, revision: str | None, batch: int, steps: int = 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", default="main")
-    name = parser.parse_args().name
+    parser.add_argument("--steps", type=int, default=-1, help="stop early, only to test the installation")
+    args = parser.parse_args()
+    name = args.name
     if (ROOT / "runs" / name / "summary.json").exists():
         print(f"runs/{name} is already trained; use --name for another run")
         return
-    batch = read_json(ARTIFACTS / "hardware.json")["batch"]
-    print(train(name, CONFIG["base_model"], base_revision(), batch))
+    batch = read_json(ARTIFACTS / "hardware.json", {"batch": 1})["batch"]
+    print(train(name, CONFIG["base_model"], base_revision(), batch, args.steps))
 
 
 if __name__ == "__main__":
