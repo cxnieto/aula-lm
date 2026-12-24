@@ -101,8 +101,11 @@ def test_from_passages_to_model_card(world, monkeypatch):
     evalset.main()
     cases = common.read_rows(artifacts / "evalset.jsonl")
     assert len(cases) == 150 and len({c["id"] for c in cases}) == 150
-    synthetic.main()
+    for part in ("0/2", "1/2"):
+        monkeypatch.setattr("sys.argv", ["x", "--shard", part])
+        synthetic.main()
     count = len(common.read_rows(artifacts / "synthetic.jsonl"))
+    monkeypatch.setattr("sys.argv", ["x"])
     synthetic.main()
     assert count == len(common.read_rows(artifacts / "synthetic.jsonl")) == 60
 
@@ -115,7 +118,11 @@ def test_from_passages_to_model_card(world, monkeypatch):
         evalset.main()
     common.write_rows(artifacts / "evalset.jsonl", cases)
 
+    monkeypatch.setitem(common.CONFIG["train"], "epochs", 1)
+    assert train.train("main", model, None, batch=2, steps=3, hours=0) is None
+    assert not (root / "runs" / "main" / "summary.json").exists()
     summary = train.train("main", model, None, batch=2, steps=3)
+    assert summary["resumed"]
     assert summary["eval_loss_by_epoch"] and (root / "runs" / "main" / "adapter" / "adapter_config.json").exists()
 
     runs = {}
@@ -150,3 +157,29 @@ def synthetic_rows(artifacts):
     rows = common.read_rows(artifacts / "synthetic.jsonl")
     keys = ("prompt", "answer", "group", "url", "license", "task")
     return [{k: r[k] for k in keys} | {"source": "synthetic"} for r in rows]
+
+
+def test_parts_are_joined_only_when_complete_and_alike(tmp_path, monkeypatch):
+    monkeypatch.setattr(evaluate, "ARTIFACTS", tmp_path)
+    common.write_rows(tmp_path / "evalset.jsonl", [{"id": str(i)} for i in range(4)])
+    info = {"model": "base", "base_model": "m", "revision": "r", "evalset_sha256": "x", "settings": {"batch": 8}}
+
+    def write(name, answers=(), more=None, **found):
+        found = {task: {"metric": "acc", "cases": {f"{task}/{i}": 1.0 for i in ids}} for task, ids in found.items()}
+        part = info | {"answers": [{"id": str(i)} for i in answers], "benchmarks": found} | (more or {})
+        common.write_json(tmp_path / "eval" / "parts" / f"base-{name}.json", part)
+
+    write("private-0", [0, 2])
+    write("mmlu", global_mmlu_es=range(400))
+    write("belebele-0", belebele_spa_Latn=range(0, 900, 2))
+    write("belebele-1", belebele_spa_Latn=range(1, 900, 2))
+    write("ifeval", ifeval_es=range(541))
+    with pytest.raises(SystemExit, match="2 answers"):
+        evaluate.merge("base")
+    write("private-1", [1, 3])
+    joined = evaluate.merge("base")
+    assert [a["id"] for a in joined["answers"]] == ["0", "1", "2", "3"]
+    assert len(joined["benchmarks"]["belebele_spa_Latn"]["cases"]) == 900
+    write("private-1", [1, 3], {"settings": {"batch": 1}})
+    with pytest.raises(SystemExit, match="same way"):
+        evaluate.merge("base")

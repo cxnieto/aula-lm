@@ -1,0 +1,28 @@
+name: train part
+
+on:
+  workflow_call:
+    inputs:
+      part: { type: number, required: true }
+      previous: { type: string, default: "" }
+
+env:
+  AULA_CONFIG: cloud.yaml
+  PYTHONUTF8: "1"
+  MLFLOW_DISABLE_TELEMETRY: "true"
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with: { name: dataset, path: artifacts }
+      - if: inputs.previous != ''
+        uses: actions/download-artifact@v4
+        with: { name: "${{ inputs.previous }}", path: runs/main }
+      - run: python -m aula.train --name main --hours 4.8
+      - uses: actions/upload-artifact@v4
+        with: { name: "state-${{ inputs.part }}", path: runs/main }

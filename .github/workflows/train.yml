@@ -1,0 +1,181 @@
+name: train
+
+# The whole experiment without a GPU, with cloud.yaml. It takes many hours; each job passes its files to the next one.
+on:
+  workflow_dispatch:
+
+concurrency: train
+
+permissions:
+  contents: read
+
+env:
+  AULA_CONFIG: cloud.yaml
+  PYTHONUTF8: "1"
+  MLFLOW_DISABLE_TELEMETRY: "true"
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: |
+          python -m aula.wiki
+          python -m aula.evalset
+          python -c "from aula.common import base_revision; base_revision()"
+      - uses: actions/upload-artifact@v4
+        with: { name: prepared, path: artifacts }
+
+  synthetic:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { ollama: "qwen2.5:7b" }
+      - uses: actions/download-artifact@v4
+        with: { name: prepared, path: artifacts }
+      - run: python -m aula.synthetic --shard ${{ matrix.shard }}/10
+      - run: mv artifacts/synthetic.jsonl synthetic-${{ matrix.shard }}.jsonl
+      - uses: actions/upload-artifact@v4
+        with: { name: "synthetic-${{ matrix.shard }}", path: "synthetic-${{ matrix.shard }}.jsonl" }
+
+  dataset:
+    needs: synthetic
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with: { name: prepared, path: artifacts }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "synthetic-*", path: parts, merge-multiple: true }
+      - run: cat parts/synthetic-*.jsonl > artifacts/synthetic.jsonl && python -m aula.dataset
+      - uses: actions/upload-artifact@v4
+        with: { name: dataset, path: artifacts }
+
+  train-1:
+    needs: dataset
+    uses: ./.github/workflows/train-part.yml
+    with: { part: 1 }
+
+  train-2:
+    needs: train-1
+    uses: ./.github/workflows/train-part.yml
+    with: { part: 2, previous: state-1 }
+
+  train-3:
+    needs: train-2
+    uses: ./.github/workflows/train-part.yml
+    with: { part: 3, previous: state-2 }
+
+  train-4:
+    needs: train-3
+    uses: ./.github/workflows/train-part.yml
+    with: { part: 4, previous: state-3 }
+
+  base:
+    needs: dataset
+    uses: ./.github/workflows/evaluate-part.yml
+    with: { run: base }
+
+  tuned:
+    needs: train-4
+    uses: ./.github/workflows/evaluate-part.yml
+    with: { run: tuned, state: state-4 }
+
+  merge:
+    needs: [base, tuned]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with: { name: dataset, path: artifacts }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "eval-*", path: artifacts/eval/parts, merge-multiple: true }
+      - run: python -m aula.evaluate --merge && python -m aula.evaluate --run main --merge
+      - uses: actions/upload-artifact@v4
+        with: { name: evaluated, path: artifacts }
+
+  judge:
+    needs: merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { ollama: "ministral-3:8b" }
+      - uses: actions/download-artifact@v4
+        with: { name: evaluated, path: artifacts }
+      - run: python -m aula.judge --shard ${{ matrix.shard }}/8
+      - run: mv artifacts/eval/judge-main.jsonl judge-${{ matrix.shard }}.jsonl
+      - uses: actions/upload-artifact@v4
+        with: { name: "judge-${{ matrix.shard }}", path: "judge-${{ matrix.shard }}.jsonl" }
+
+  export:
+    needs: train-4
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { ollama: none }
+      - uses: actions/download-artifact@v4
+        with: { name: prepared, path: artifacts }
+      - uses: actions/download-artifact@v4
+        with: { name: state-4, path: runs/main }
+      - run: |
+          tag=$(sed -n "s/^\$llama = '\(.*\)'/\1/p" setup.ps1)
+          git clone -q --depth 1 --branch "$tag" https://github.com/ggml-org/llama.cpp tools/llama.cpp
+          cmake -S tools/llama.cpp -B tools/build -DBUILD_SHARED_LIBS=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF
+          cmake --build tools/build --target llama-quantize --parallel
+          mkdir tools/bin && cp tools/build/bin/llama-quantize tools/bin/
+      - run: python -m aula.export
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gguf
+          path: |
+            artifacts/gguf.json
+            artifacts/gguf/aula-main-q*.gguf
+            artifacts/gguf/Modelfile.aula-main-*
+      - run: rm artifacts/gguf/*-f16.gguf && python -m aula.served
+      - uses: actions/upload-artifact@v4
+        with: { name: served, path: artifacts/eval/served-main.json }
+
+  report:
+    needs: [judge, export]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with: { name: evaluated, path: artifacts }
+      - uses: actions/download-artifact@v4
+        with: { name: served, path: artifacts/eval }
+      - uses: actions/download-artifact@v4
+        with: { name: state-4, path: runs/main }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "judge-*", path: parts, merge-multiple: true }
+      - run: cat parts/judge-*.jsonl > artifacts/eval/judge-main.jsonl && python -m aula.report
+      - name: Keep the results in their own branch, because artifacts expire
+        run: |
+          rm -rf artifacts/eval/parts
+          mkdir results
+          cp -r artifacts/eval artifacts/dataset.json artifacts/evalset.jsonl artifacts/base_model.json runs/main/summary.json results/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan results
+          git add -f results
+          git commit -qm "Results of $GITHUB_SHA"
+          git push -f origin results
+      - uses: actions/upload-artifact@v4
+        with: { name: results, path: results }

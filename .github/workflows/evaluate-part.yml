@@ -1,0 +1,48 @@
+name: evaluate part
+
+on:
+  workflow_call:
+    inputs:
+      run: { type: string, required: true }
+      state: { type: string, default: "" }
+
+env:
+  AULA_CONFIG: cloud.yaml
+  PYTHONUTF8: "1"
+  MLFLOW_DISABLE_TELEMETRY: "true"
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: global_mmlu_es, shard: 0/1 }
+          - { part: belebele_spa_Latn, shard: 0/2 }
+          - { part: belebele_spa_Latn, shard: 1/2 }
+          - { part: private, shard: 0/3 }
+          - { part: private, shard: 1/3 }
+          - { part: private, shard: 2/3 }
+          - { part: ifeval_es, shard: 0/10 }
+          - { part: ifeval_es, shard: 1/10 }
+          - { part: ifeval_es, shard: 2/10 }
+          - { part: ifeval_es, shard: 3/10 }
+          - { part: ifeval_es, shard: 4/10 }
+          - { part: ifeval_es, shard: 5/10 }
+          - { part: ifeval_es, shard: 6/10 }
+          - { part: ifeval_es, shard: 7/10 }
+          - { part: ifeval_es, shard: 8/10 }
+          - { part: ifeval_es, shard: 9/10 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with: { name: prepared, path: artifacts }
+      - if: inputs.state != ''
+        uses: actions/download-artifact@v4
+        with: { name: "${{ inputs.state }}", path: runs/main }
+      - run: python -m aula.evaluate ${{ inputs.state != '' && '--run main' || '' }} --part ${{ matrix.part }} --shard ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "eval-${{ inputs.run }}-${{ strategy.job-index }}", path: artifacts/eval/parts }

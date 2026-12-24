@@ -1,0 +1,7 @@
+# Smaller run for GitHub Actions, whose machines have no GPU. Everything else is the same as config.yaml.
+data:
+  aya_max: 900
+  oasst_max: 600
+  synthetic_max: 1050
+train:
+  epochs: 1

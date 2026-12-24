@@ -2,7 +2,7 @@
 
 Fine-tunes Qwen2.5 1.5B with LoRA to help students in Spanish: explain a topic, summarize class notes and write study plans. It runs on one laptop GPU, and it measures whether the result is really better than the original model.
 
-> **Status:** the pipeline is written and tested with a tiny random model. The real model has not been trained yet, so there are no results to show.
+> **Status:** the pipeline works with the real weights from the first download to Ollama and bare-llm, but only with four training steps. The model is not trained yet, so there are no quality results to show.
 
 ## What it does
 
@@ -53,6 +53,10 @@ To check the result in [bare-llm](https://github.com/cxnieto/bare-llm), add `-Ba
 So a small improvement will usually be missed, and a false "better" is rare. The simulation also changed one rule before any training. Stopping when a benchmark fell 2 points on average rejected a model that had not changed 28% of the time. Now the interval must leave out zero too, and that happens 7% of the time. The price: a real drop of 2 points in every benchmark goes unnoticed 41% of the time.
 
 It assumes 30% of ties and that the models differ in 15% of the benchmark questions.
+
+## Without a GPU
+
+The `train` workflow runs the experiment on GitHub Actions with [`cloud.yaml`](cloud.yaml): fewer rows and one epoch, everything else the same. Training takes about 11 seconds per example there. The machine stops before its time limit and the next one continues from the checkpoint. The results go to the `results` branch.
 
 ## Data
 

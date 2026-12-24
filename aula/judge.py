@@ -3,7 +3,7 @@
 import argparse
 import json
 
-from .common import ARTIFACTS, CONFIG, append_row, chat, read_json, read_rows, unload
+from .common import ARTIFACTS, CONFIG, append_row, chat, read_json, read_rows, shard, unload
 
 RULES = """Eres un profesor que compara dos respuestas a un estudiante. Decide cuál le sirve más, en este orden:
 1. Correcta: sin datos falsos ni inventados. Si hay un texto, solo cuenta lo que dice el texto.
@@ -41,7 +41,9 @@ def combine(first: str, second: str) -> float | None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", default="main")
-    run = parser.parse_args().run
+    parser.add_argument("--shard", type=shard, default=(0, 1))
+    args = parser.parse_args()
+    run, (index, count) = args.run, args.shard
     path = ARTIFACTS / "eval" / f"judge-{run}.jsonl"
     prompts = {c["id"]: c["prompt"] for c in read_rows(ARTIFACTS / "evalset.jsonl")}
     base, tuned = (
@@ -49,13 +51,13 @@ def main() -> None:
         for name in ("base", run)
     )
     done = {r["id"] for r in read_rows(path)}
-    for i, (key, prompt) in enumerate(prompts.items(), 1):
+    for i, (key, prompt) in enumerate(list(prompts.items())[index::count], 1):
         if key in done:
             continue
         first, second = ask(prompt, base[key], tuned[key]), ask(prompt, tuned[key], base[key])
         append_row(path, {"id": key, "orders": [first, second], "tuned": combine(first, second)})
         if i % 10 == 0:
-            print(f"judge {i}/{len(prompts)}", flush=True)
+            print(f"judge {i}/{len(prompts) // count}", flush=True)
     unload(CONFIG["judge"])
 
 

@@ -6,7 +6,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from .checks import check
-from .common import ARTIFACTS, CONFIG, ROOT, base_revision, read_json, read_rows, sha256, write_json
+from .common import ARTIFACTS, CONFIG, ROOT, base_revision, read_json, read_rows, sha256, shard, write_json
 
 
 def load(model: str, revision: str | None, adapter: str | None):
@@ -52,38 +52,73 @@ def generate(net, tokenizer, prompts: list[str], batch: int) -> list[tuple[str, 
     return out
 
 
-def benchmarks(net, tokenizer, batch: int) -> dict:
+def benchmarks(net, tokenizer, batch: int, tasks: list[str], samples: list[int] | None = None) -> dict:
     import lm_eval
     from lm_eval.models.huggingface import HFLM
 
     result = lm_eval.simple_evaluate(
         model=HFLM(pretrained=net, tokenizer=tokenizer, batch_size=batch),
-        tasks=CONFIG["eval"]["tasks"],
+        tasks=tasks,
+        samples={tasks[0]: samples} if samples else None,
         apply_chat_template=True,
         random_seed=CONFIG["seed"],
         bootstrap_iters=0,
     )
     found = {}
-    for task, samples in result["samples"].items():
-        metric = "acc" if "acc" in samples[0] else "prompt_level_strict_acc"
+    for task, rows in result["samples"].items():
+        metric = "acc" if "acc" in rows[0] else "prompt_level_strict_acc"
         family = next(t for t in CONFIG["eval"]["tasks"] if task.startswith(t))
-        rows = found.setdefault(family, {"metric": metric, "cases": {}})["cases"]
-        rows |= {f"{task}/{s['doc_id']}": float(s[metric]) for s in samples}
+        cases = {f"{task}/{r['doc_id']}": float(r[metric]) for r in rows}
+        found.setdefault(family, {"metric": metric, "cases": {}})["cases"] |= cases
     return found
+
+
+def merge(name: str) -> dict:
+    """Joins the parts that several machines evaluated, and refuses if one is missing or was run in another way."""
+    parts = [read_json(p) for p in sorted((ARTIFACTS / "eval" / "parts").glob(f"{name}-*.json"))]
+    if not parts:
+        raise SystemExit(f"there are no parts of {name}")
+    same = ("model", "base_model", "revision", "evalset_sha256", "settings")
+    report = {key: parts[0][key] for key in same} | {"benchmarks": {}}
+    answers = {}
+    for part in parts:
+        if any(part[key] != report[key] for key in same):
+            raise SystemExit(f"the parts of {name} were not run in the same way")
+        answers |= {a["id"]: a for a in part["answers"]}
+        for task, found in part["benchmarks"].items():
+            report["benchmarks"].setdefault(task, {"metric": found["metric"], "cases": {}})["cases"] |= found["cases"]
+    cases = read_rows(ARTIFACTS / "evalset.jsonl")
+    if missing := [c["id"] for c in cases if c["id"] not in answers]:
+        raise SystemExit(f"{len(missing)} answers of {name} are missing")
+    for task, size in (("belebele_spa_Latn", 900), ("ifeval_es", 541)):
+        if len(report["benchmarks"].get(task, {"cases": {}})["cases"]) != size:
+            raise SystemExit(f"{task} of {name} is not complete")
+    if "global_mmlu_es" not in report["benchmarks"]:
+        raise SystemExit(f"global_mmlu_es of {name} is missing")
+    report["benchmarks"] = dict(sorted(report["benchmarks"].items()))
+    return report | {"answers": [answers[c["id"]] for c in cases]}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", help="name under runs/; without it, the base model is evaluated")
     parser.add_argument("--batch", type=int, default=8)
+    parser.add_argument("--part", choices=["private", *CONFIG["eval"]["tasks"]], help="run only this part")
+    parser.add_argument("--shard", type=shard, default=(0, 1))
+    parser.add_argument("--merge", action="store_true", help="join the parts")
     args = parser.parse_args()
     path = ARTIFACTS / "eval" / f"{args.run or 'base'}.json"
+    if args.merge:
+        return write_json(path, merge(args.run or "base"))
+    index, count = args.shard
+    if args.part:
+        path = path.parent / "parts" / f"{path.stem}-{args.part}-{index}.json"
     saved = read_json(path, {})
     frozen = sha256(ARTIFACTS / "evalset.jsonl")
     if saved.get("evalset_sha256") == frozen and "benchmarks" in saved:
         print(f"{path.name} already exists")
         return
-    cases = read_rows(ARTIFACTS / "evalset.jsonl")
+    cases = read_rows(ARTIFACTS / "evalset.jsonl")[index::count] if args.part in (None, "private") else []
     adapter = str(ROOT / "runs" / args.run / "adapter") if args.run else None
     net, tokenizer = load(CONFIG["base_model"], base_revision(), adapter)
     answers = generate(net, tokenizer, [c["prompt"] for c in cases], args.batch)
@@ -99,7 +134,10 @@ def main() -> None:
         ],
     }
     write_json(path, report)
-    report["benchmarks"] = benchmarks(net, tokenizer, args.batch)
+    tasks = [args.part] if args.part else CONFIG["eval"]["tasks"]
+    sizes = {"belebele_spa_Latn": 900, "ifeval_es": 541}
+    samples = list(range(index, sizes[args.part], count)) if count > 1 and args.part != "private" else None
+    report["benchmarks"] = {} if args.part == "private" else benchmarks(net, tokenizer, args.batch, tasks, samples)
     write_json(path, report)
 
 

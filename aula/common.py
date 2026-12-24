@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -11,6 +12,9 @@ import yaml
 ROOT = Path(__file__).parent.parent
 ARTIFACTS = ROOT / "artifacts"
 CONFIG = yaml.safe_load((ROOT / "config.yaml").read_text("utf-8"))
+if extra := os.environ.get("AULA_CONFIG"):
+    for section, values in yaml.safe_load((ROOT / extra).read_text("utf-8")).items():
+        CONFIG[section] |= values
 
 
 def read_json(path: Path, default=None):
@@ -42,6 +46,14 @@ def append_row(path: Path, row: dict) -> None:
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def shard(text: str) -> tuple[int, int]:
+    """ "2/8" is the third of eight parts, which other machines can run at the same time."""
+    index, count = map(int, text.split("/"))
+    if not 0 <= index < count:
+        raise ValueError(f"bad shard {text}")
+    return index, count
 
 
 def text_id(*parts: str) -> str:

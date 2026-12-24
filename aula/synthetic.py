@@ -1,11 +1,12 @@
 """A local Apache 2.0 model writes answers from Wikipedia passages. Rows that fail the checks are thrown away."""
 
+import argparse
 import random
 import time
 from collections import Counter
 
 from .checks import check
-from .common import ARTIFACTS, CONFIG, ROOT, append_row, chat, read_json, read_rows, text_id, unload
+from .common import ARTIFACTS, CONFIG, ROOT, append_row, chat, read_json, read_rows, shard, text_id, unload
 from .evalset import plan_case
 
 PATH = ARTIFACTS / "synthetic.jsonl"
@@ -56,8 +57,11 @@ def requests_for(rng: random.Random, total: int) -> list[dict]:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--shard", type=shard, default=(0, 1))
+    index, count = parser.parse_args().shard
     seed, teacher = CONFIG["seed"], CONFIG["teacher"]
-    cases = requests_for(random.Random(seed + 1), CONFIG["data"]["synthetic_max"])
+    cases = requests_for(random.Random(seed + 1), CONFIG["data"]["synthetic_max"])[index::count]
     done = {row["id"] for row in read_rows(PATH)}
     pending = [c for c in cases if text_id(c["prompt"]) not in done]
     start, dropped = time.time(), Counter()

@@ -6,10 +6,22 @@ import time
 import torch
 from datasets import Dataset
 from peft import LoraConfig
-from transformers import AutoModelForCausalLM, AutoTokenizer, set_seed
+from transformers import AutoModelForCausalLM, AutoTokenizer, TrainerCallback, set_seed
 from trl import SFTConfig, SFTTrainer
 
 from .common import ARTIFACTS, CONFIG, ROOT, base_revision, read_json, read_rows, sha256, write_json
+
+
+class Deadline(TrainerCallback):
+    """Saves and stops before the machine is taken away; the next run continues from there."""
+
+    def __init__(self, hours: float):
+        self.end = time.time() + hours * 3600
+        self.reached = False
+
+    def on_step_end(self, args, state, control, **kwargs):
+        if time.time() > self.end and state.global_step < state.max_steps:
+            self.reached = control.should_save = control.should_training_stop = True
 
 
 def conversations(name: str) -> Dataset:
@@ -30,11 +42,12 @@ def commit() -> str:
     return result.stdout.strip() or "no git"
 
 
-def train(name: str, model: str, revision: str | None, batch: int, steps: int = -1) -> dict:
+def train(name: str, model: str, revision: str | None, batch: int, steps: int = -1, hours: float = 1e6) -> dict | None:
     t, out, gpu = CONFIG["train"], ROOT / "runs" / name, torch.cuda.is_available()
     set_seed(CONFIG["seed"])
     os.environ.setdefault("MLFLOW_TRACKING_URI", f"sqlite:///{(ROOT / 'mlflow.db').as_posix()}")
     os.environ.setdefault("MLFLOW_EXPERIMENT_NAME", "aula-lm")
+    deadline = Deadline(hours)
     trainer = SFTTrainer(
         model=AutoModelForCausalLM.from_pretrained(
             model,
@@ -73,14 +86,18 @@ def train(name: str, model: str, revision: str | None, batch: int, steps: int = 
             eval_strategy="epoch",
             save_strategy="epoch",
             save_total_limit=2,
-            load_best_model_at_end=True,
+            load_best_model_at_end=t["epochs"] > 1,
             metric_for_best_model="eval_loss",
             greater_is_better=False,
         ),
+        callbacks=[deadline],
     )
     start = time.time()
     checkpoints = list(out.glob("checkpoint-*"))
     trainer.train(resume_from_checkpoint=bool(checkpoints))
+    if deadline.reached:
+        print(f"stopped at step {trainer.state.global_step} of {trainer.state.max_steps}")
+        return None
     trainer.save_model(str(out / "adapter"))
     best = [r["eval_loss"] for r in trainer.state.log_history if "eval_loss" in r]
     summary = {
@@ -105,13 +122,14 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", default="main")
     parser.add_argument("--steps", type=int, default=-1, help="stop early, only to test the installation")
+    parser.add_argument("--hours", type=float, default=1e6, help="save and stop after this time")
     args = parser.parse_args()
     name = args.name
     if (ROOT / "runs" / name / "summary.json").exists():
         print(f"runs/{name} is already trained; use --name for another run")
         return
     batch = read_json(ARTIFACTS / "hardware.json", {"batch": 1})["batch"]
-    print(train(name, CONFIG["base_model"], base_revision(), batch, args.steps))
+    print(train(name, CONFIG["base_model"], base_revision(), batch, args.steps, args.hours))
 
 
 if __name__ == "__main__":
