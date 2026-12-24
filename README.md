@@ -39,6 +39,21 @@ Experiments are tracked in MLflow: `.\.venv\Scripts\mlflow ui --backend-store-ur
 
 To check the result in [bare-llm](https://github.com/cxnieto/bare-llm), add `-BareLlm path\to\bare-llm.exe`.
 
+## Would the rules be right?
+
+`python -m aula.simulate` tests the rules with invented results whose truth is known. It says nothing about the model.
+
+| Real preference for the tuned model | Times the 100 labels say "better" |
+|---:|---:|
+| 50% (equal) | 2% |
+| 55% | 22% |
+| 60% | 69% |
+| 65% | 96% |
+
+So a small improvement will usually be missed, and a false "better" is rare. The simulation also changed one rule before any training. Stopping when a benchmark fell 2 points on average rejected a model that had not changed 28% of the time. Now the interval must leave out zero too, and that happens 7% of the time. The price: a real drop of 2 points in every benchmark goes unnoticed 41% of the time.
+
+It assumes 30% of ties and that the models differ in 15% of the benchmark questions.
+
 ## Data
 
 | Source | License | Use |

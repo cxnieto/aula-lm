@@ -59,13 +59,15 @@ def build(base: dict, tuned: dict, judge: list[dict], human: list[dict]) -> dict
 
     decides = "judge" if report["judge_calibrated"] else "human" if enough else None
     report["decided_by"] = decides
-    worst = min((b["change"] for b in report["benchmarks"].values()), default=0.0)
+    # Small drops appear by chance in some benchmark even when nothing changed: see aula/simulate.py.
+    limit = -CONFIG["eval"]["max_benchmark_drop"]
+    dropped = [name for name, b in report["benchmarks"].items() if b["change"] < limit and b["high"] < 0]
     if decides is None:
         report["verdict"] = "pending: the 100 pairs have not been labeled"
     elif report[decides]["low"] <= 0.5:
         report["verdict"] = "not better: the preference is not clearly above 50%"
-    elif worst < -CONFIG["eval"]["max_benchmark_drop"]:
-        report["verdict"] = "not better: a benchmark dropped more than allowed"
+    elif dropped:
+        report["verdict"] = f"not better: benchmark dropped more than allowed ({', '.join(dropped)})"
     else:
         report["verdict"] = "better"
     return report

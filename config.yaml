@@ -30,4 +30,4 @@ eval:
   max_new_tokens: 700
   human_pairs: 100
   min_kappa: 0.6            # fixed before any result was seen
-  max_benchmark_drop: 0.02  # fixed before any result was seen
+  max_benchmark_drop: 0.02  # fixed before any result was seen; the 95% interval must also leave out zero

@@ -40,7 +40,7 @@ A LoRA fine-tune of {CONFIG["base_model"]} that answers students in Spanish: exp
 Both models ran with the same prompts, template, precision and settings.
 
 {table(report)}
-"Tuned" is this model. The success rules were fixed before training: preference above 50% with the whole 95% interval, and no benchmark down by more than {CONFIG["eval"]["max_benchmark_drop"]:.0%}.
+"Tuned" is this model. The success rules were fixed before training: preference above 50% with the whole 95% interval, and no benchmark clearly down by more than {CONFIG["eval"]["max_benchmark_drop"]:.0%} (its interval must leave out zero).
 
 ### After quantizing
 

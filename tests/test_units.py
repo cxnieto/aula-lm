@@ -143,3 +143,13 @@ def test_runs_with_other_settings_are_refused():
     base, tuned = runs(60)
     with pytest.raises(SystemExit):
         report.build(base, tuned | {"settings": {"batch": 1}}, [], [])
+
+
+def test_a_small_noisy_drop_does_not_decide():
+    base, _ = runs(60)
+    _, noisy = runs(60)
+    cases = noisy["benchmarks"]["b"]["cases"]
+    cases |= {str(i): 0.0 for i in range(8)} | {str(i): 1.0 for i in range(60, 65)}
+    built = report.build(base, noisy, votes(90, 120), votes(90, 100))
+    assert built["benchmarks"]["b"]["change"] == pytest.approx(-0.03)
+    assert built["verdict"] == "better"
