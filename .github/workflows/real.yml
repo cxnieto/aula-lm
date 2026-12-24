@@ -36,7 +36,7 @@ jobs:
           cmake -S tools/llama.cpp -B tools/build -DBUILD_SHARED_LIBS=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF
           cmake --build tools/build --target llama-quantize --parallel
           mkdir tools/bin && cp tools/build/bin/llama-quantize tools/bin/
-          git clone -q --branch qwen2 https://github.com/cxnieto/bare-llm tools/bare-llm
+          git clone -q --depth 1 https://github.com/cxnieto/bare-llm tools/bare-llm
           cmake -S tools/bare-llm -B tools/bare-llm/build
           cmake --build tools/bare-llm/build --parallel
       - name: GGUF and Ollama
