@@ -20,5 +20,6 @@ runs:
     - if: inputs.ollama != ''
       run: |
         curl -fsSL https://ollama.com/install.sh | sh
-        [ "${{ inputs.ollama }}" = none ] || ollama pull "${{ inputs.ollama }}"
+        curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:11434/api/version
+        [ "${{ inputs.ollama }}" = none ] || ollama pull "${{ inputs.ollama }}" || ollama pull "${{ inputs.ollama }}"
       shell: bash
