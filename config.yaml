@@ -1,0 +1,33 @@
+seed: 42
+system: Eres un asistente de estudio para estudiantes de Panamá. Respondes en español claro, con pasos cortos y sin inventar datos.
+
+base_model: Qwen/Qwen2.5-1.5B-Instruct   # Apache 2.0
+teacher: qwen2.5:7b                      # Apache 2.0, writes the synthetic answers
+judge: ministral-3:8b                    # Apache 2.0, a different family from the model it grades
+ollama_url: http://127.0.0.1:11434
+
+data:
+  aya_max: 3000
+  oasst_max: 2000
+  synthetic_max: 1500
+  min_answer_words: 15
+  max_answer_words: 450
+  near_duplicate: 0.8       # Jaccard similarity of word 5-grams
+  overlap_words: 8          # a shared run of this many words with an evaluation text drops the row
+  validation: 0.05
+
+train:
+  epochs: 2
+  learning_rate: 2.0e-4
+  rank: 16
+  alpha: 32
+  dropout: 0.05
+  max_length: 1024
+  effective_batch: 8        # batch size comes from artifacts/hardware.json, the rest is accumulated
+
+eval:
+  tasks: [belebele_spa_Latn, global_mmlu_es, ifeval_es]
+  max_new_tokens: 700
+  human_pairs: 100
+  min_kappa: 0.6            # fixed before any result was seen
+  max_benchmark_drop: 0.02  # fixed before any result was seen
