@@ -1,0 +1,111 @@
+{
+  "benchmarks": {
+    "belebele_spa_Latn": {
+      "metric": "acc",
+      "n": 900,
+      "base": 0.6877777777777778,
+      "tuned": 0.7122222222222222,
+      "change": 0.02444444444444438,
+      "low": 0.0044444444444444444,
+      "high": 0.044444444444444446
+    },
+    "global_mmlu_es": {
+      "metric": "acc",
+      "n": 400,
+      "base": 0.5725,
+      "tuned": 0.5775,
+      "change": 0.0050000000000000044,
+      "low": -0.02,
+      "high": 0.03
+    },
+    "ifeval_es": {
+      "metric": "prompt_level_strict_acc",
+      "n": 541,
+      "base": 0.33086876155268025,
+      "tuned": 0.2513863216266174,
+      "change": -0.07948243992606285,
+      "low": -0.11645101663585952,
+      "high": -0.04436229205175601
+    }
+  },
+  "checks": {
+    "covers_everything": {
+      "n": 50,
+      "base": 0.98,
+      "tuned": 1.0,
+      "low": 0.0,
+      "high": 0.06
+    },
+    "finished": {
+      "n": 150,
+      "base": 1.0,
+      "tuned": 0.9866666666666667,
+      "low": -0.03333333333333333,
+      "high": 0.0
+    },
+    "length": {
+      "n": 100,
+      "base": 0.91,
+      "tuned": 0.95,
+      "low": -0.02,
+      "high": 0.1
+    },
+    "numbers_in_source": {
+      "n": 50,
+      "base": 0.98,
+      "tuned": 0.96,
+      "low": -0.06,
+      "high": 0.0
+    },
+    "only_free_days": {
+      "n": 50,
+      "base": 0.58,
+      "tuned": 0.96,
+      "low": 0.26,
+      "high": 0.52
+    },
+    "spanish": {
+      "n": 150,
+      "base": 1.0,
+      "tuned": 1.0,
+      "low": 0.0,
+      "high": 0.0
+    }
+  },
+  "words": {
+    "base": 75.24,
+    "tuned": 71.90666666666667
+  },
+  "judge_invalid": 0,
+  "kappa": null,
+  "kappa_n": 0,
+  "judge_calibrated": false,
+  "judge": {
+    "n": 150,
+    "tuned_share": 0.52,
+    "low": 0.46,
+    "high": 0.58,
+    "by_task": {
+      "explicar": {
+        "n": 50,
+        "tuned_share": 0.54,
+        "low": 0.42,
+        "high": 0.66
+      },
+      "plan": {
+        "n": 50,
+        "tuned_share": 0.58,
+        "low": 0.48,
+        "high": 0.68
+      },
+      "resumir": {
+        "n": 50,
+        "tuned_share": 0.44,
+        "low": 0.35,
+        "high": 0.54
+      }
+    }
+  },
+  "decided_by": null,
+  "verdict": "pending: the 100 pairs have not been labeled"
+}

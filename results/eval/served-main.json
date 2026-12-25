@@ -1,0 +1,38 @@
+{
+  "base-q8_0": {
+    "finished": 0.9933333333333333,
+    "spanish": 1.0,
+    "length": 0.87,
+    "numbers_in_source": 0.96,
+    "covers_everything": 0.98,
+    "only_free_days": 0.54,
+    "seconds_per_answer": 8.99
+  },
+  "base-q4_k_m": {
+    "finished": 0.98,
+    "spanish": 1.0,
+    "length": 0.89,
+    "numbers_in_source": 0.92,
+    "covers_everything": 0.62,
+    "only_free_days": 0.7,
+    "seconds_per_answer": 8.55
+  },
+  "aula-main-q8_0": {
+    "finished": 0.98,
+    "spanish": 1.0,
+    "length": 0.93,
+    "numbers_in_source": 0.96,
+    "covers_everything": 0.98,
+    "only_free_days": 0.96,
+    "seconds_per_answer": 8.53
+  },
+  "aula-main-q4_k_m": {
+    "finished": 0.9733333333333334,
+    "spanish": 1.0,
+    "length": 0.92,
+    "numbers_in_source": 0.98,
+    "covers_everything": 1.0,
+    "only_free_days": 1.0,
+    "seconds_per_answer": 8.45
+  }
+}

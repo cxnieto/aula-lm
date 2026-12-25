@@ -1,0 +1,45 @@
+{
+  "sources": {
+    "aya": {
+      "found": 3854,
+      "used_before_deduplication": 900
+    },
+    "oasst": {
+      "found": 4046,
+      "used_before_deduplication": 600
+    },
+    "synthetic": {
+      "found": 944,
+      "used_before_deduplication": 937
+    },
+    "handwritten": {
+      "found": 0,
+      "used_before_deduplication": 0
+    }
+  },
+  "rejected": {
+    "too_short": 1738,
+    "not_spanish": 47,
+    "private_panama_id": 4,
+    "too_long": 117,
+    "private_ip": 4,
+    "foreign_script": 15,
+    "private_phone": 14,
+    "private_email": 3,
+    "talks_as_another_assistant": 129,
+    "private_card": 1
+  },
+  "near_duplicates": 18,
+  "overlaps_evaluation": 190,
+  "train": 2104,
+  "validation": 125,
+  "by_source": {
+    "OpenAssistant/oasst2": 576,
+    "CohereLabs/aya_dataset": 829,
+    "synthetic/qwen2.5:7b": 699
+  },
+  "sha256": {
+    "train": "6ac05f0131d3d76408e5a9e56c03ae6660524d8d2978730aab00ad03490fa915",
+    "validation": "ae9ebbcd6f04d62eaecb0b7963652bffc4c5cba2c3bc226bc07caa9474daaa24"
+  }
+}

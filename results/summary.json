@@ -1,0 +1,58 @@
+{
+  "name": "main",
+  "commit": "12033ac",
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "config": {
+    "seed": 42,
+    "system": "Eres un asistente de estudio para estudiantes de Panamá. Respondes en español claro, con pasos cortos y sin inventar datos.",
+    "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "teacher": "qwen2.5:7b",
+    "judge": "ministral-3:8b",
+    "ollama_url": "http://127.0.0.1:11434",
+    "data": {
+      "aya_max": 900,
+      "oasst_max": 600,
+      "synthetic_max": 1050,
+      "min_answer_words": 15,
+      "max_answer_words": 450,
+      "near_duplicate": 0.8,
+      "overlap_words": 8,
+      "validation": 0.05
+    },
+    "train": {
+      "epochs": 1,
+      "learning_rate": 0.0002,
+      "rank": 16,
+      "alpha": 32,
+      "dropout": 0.05,
+      "max_length": 1024,
+      "effective_batch": 8
+    },
+    "eval": {
+      "tasks": [
+        "belebele_spa_Latn",
+        "global_mmlu_es",
+        "ifeval_es"
+      ],
+      "max_new_tokens": 700,
+      "human_pairs": 100,
+      "min_kappa": 0.6,
+      "max_benchmark_drop": 0.02
+    }
+  },
+  "batch": 1,
+  "dataset_sha256": {
+    "train": "6ac05f0131d3d76408e5a9e56c03ae6660524d8d2978730aab00ad03490fa915",
+    "validation": "ae9ebbcd6f04d62eaecb0b7963652bffc4c5cba2c3bc226bc07caa9474daaa24"
+  },
+  "eval_loss_by_epoch": [
+    1.0861681699752808,
+    1.06654691696167,
+    1.0656764507293701
+  ],
+  "minutes": 98.0,
+  "resumed": true,
+  "peak_vram_mib": null,
+  "torch": "2.16.0+cpu"
+}
