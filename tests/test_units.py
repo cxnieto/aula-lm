@@ -132,6 +132,7 @@ def test_verdict_follows_the_fixed_rules():
     assert report.build(base, same, votes(90, 120), [])["verdict"].startswith("pending")
     assert report.build(base, same, votes(90, 120), votes(90, 100))["verdict"] == "better"
     assert "benchmark" in report.build(base, worse, votes(90, 120), votes(90, 100))["verdict"]
+    assert "benchmark" in report.build(base, worse, [], [])["verdict"]
     assert "preference" in report.build(base, same, votes(52, 120), votes(52, 100))["verdict"]
     mixed = [{"id": str(i), "tuned": float(i % 2)} for i in range(120)]
     uncalibrated = report.build(base, same, mixed, votes(90, 100))

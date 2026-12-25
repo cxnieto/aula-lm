@@ -171,11 +171,13 @@ jobs:
       - name: Keep the results in their own branch, because artifacts expire
         run: |
           rm -rf artifacts/eval/parts
+          git worktree add -q --orphan -b results branch
           mkdir results
           cp -r artifacts/eval artifacts/dataset.json artifacts/evalset.jsonl artifacts/base_model.json runs/main/summary.json results/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch --orphan results
+          cp -r results branch/
+          cd branch
           git add -f results
           git commit -qm "Results of $GITHUB_SHA"
           git push -f origin results
